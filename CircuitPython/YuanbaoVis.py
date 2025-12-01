@@ -1,14 +1,15 @@
 import bitmaptools
 import math
 
-# 颜色定义 (RGB565格式)
-BG_LIGHT_RED = 0x3000      # 微红背景色 (更暗的红)
-YUANBAO_GOLD = 0xFE60      # 元宝金黄色 (主色)
-YUANBAO_BRIGHT_GOLD = 0xFFE0  # 元宝高光色 (亮金)
-YUANBAO_MID_GOLD = 0xDD40  # 元宝中间色
-YUANBAO_DARK_GOLD = 0xBC40 # 元宝阴影色 (深金色)
-YUANBAO_SHADOW = 0x8A20    # 元宝深阴影
-OUTLINE_COLOR = 0x4200     # 轮廓色 (深棕)
+# 颜色定义 (RGB565格式) - 灯笼配色
+BG_DARK_BLUE = 0x1800      # 深蓝背景色 (夜空感)
+LANTERN_RED = 0xF800       # 灯笼红色 (主体)
+LANTERN_BRIGHT_RED = 0xF820  # 高光红
+LANTERN_DARK_RED = 0xC000  # 阴影红
+GOLD_BRIGHT = 0xFFE0       # 金色装饰 (亮)
+GOLD_MID = 0xFE60          # 金色中间
+GOLD_DARK = 0xBC40         # 金色暗
+TASSEL_YELLOW = 0xFFE0     # 流苏黄色
 
 class YuanbaoVis:
     visWidth = 64
@@ -51,141 +52,131 @@ class YuanbaoVis:
         
         return angle_rad
     
-    def draw_yuanbao(self, bitmap, angle):
-        """绘制任意角度旋转的元宝"""
+    def draw_lantern(self, bitmap, angle):
+        """绘制任意角度旋转的灯笼"""
         cx = self.visWidthHalf
         cy = self.visHeightHalf
         
-        # 元宝参数
-        top_width = 26
-        bottom_width = 36
-        height = 32
+        # 灯笼参数
+        lantern_width = 28   # 灯笼最大宽度
+        lantern_height = 32  # 灯笼高度
+        top_cap_height = 3   # 顶部盖子高度
+        tassel_length = 8    # 流苏长度
         
         # 预计算旋转矩阵
         cos_a = math.cos(angle)
         sin_a = math.sin(angle)
         
-        # 绘制元宝主体（梯形）
-        top_y = -height // 2
-        bottom_y = height // 2
+        # === 1. 绘制顶部挂环 ===
+        hook_y = -lantern_height // 2 - 5
+        for dy in range(3):
+            y = hook_y + dy
+            for x in range(-2, 3):
+                rx = int(x * cos_a - y * sin_a + cx)
+                ry = int(x * sin_a + y * cos_a + cy)
+                if 0 <= rx < self.visWidth and 0 <= ry < self.visHeight:
+                    bitmaptools.draw_circle(bitmap, rx, ry, 0, GOLD_BRIGHT)
         
-        for y in range(top_y, bottom_y):
-            progress = (y - top_y) / height
-            current_width = top_width + (bottom_width - top_width) * progress
-            
-            # 选择颜色（渐变）
-            if progress < 0.1:
-                color = YUANBAO_BRIGHT_GOLD
-            elif progress < 0.28:
-                color = YUANBAO_GOLD
-            elif progress < 0.55:
-                color = YUANBAO_MID_GOLD
-            elif progress < 0.75:
-                color = YUANBAO_DARK_GOLD
-            else:
-                color = YUANBAO_SHADOW
-            
-            # 绘制水平线（然后旋转）
-            half_w = int(current_width / 2)
+        # === 2. 绘制顶部盖子 ===
+        cap_start = -lantern_height // 2 - top_cap_height
+        cap_end = -lantern_height // 2
+        for y in range(cap_start, cap_end):
+            cap_width = 12
+            half_w = cap_width // 2
             for x in range(-half_w, half_w + 1):
-                # 旋转坐标
                 rx = int(x * cos_a - y * sin_a + cx)
                 ry = int(x * sin_a + y * cos_a + cy)
-                
-                # 检查边界
                 if 0 <= rx < self.visWidth and 0 <= ry < self.visHeight:
-                    # 添加侧面阴影效果（左侧暗，右侧亮）
-                    if x < -half_w * 0.82 and progress > 0.25:
-                        # 左边缘深阴影
-                        bitmaptools.draw_circle(bitmap, rx, ry, 0, YUANBAO_SHADOW)
-                    elif x > half_w * 0.82 and progress < 0.45:
-                        # 右边缘高光
-                        bitmaptools.draw_circle(bitmap, rx, ry, 0, YUANBAO_BRIGHT_GOLD)
-                    else:
-                        bitmaptools.draw_circle(bitmap, rx, ry, 0, color)
+                    bitmaptools.draw_circle(bitmap, rx, ry, 0, GOLD_MID)
         
-        # 绘制中间凹陷（元宝底部特征）
-        indent_start_y = int(height * 0.2)
-        indent_end_y = int(height * 0.5)
-        indent_max_width = 22
+        # === 3. 绘制灯笼主体（椭圆形）===
+        body_top = -lantern_height // 2
+        body_bottom = lantern_height // 2
         
-        for y in range(indent_start_y, indent_end_y):
-            progress = (y - indent_start_y) / (indent_end_y - indent_start_y)
-            # 正弦曲线创建凹陷形状
-            curve = math.sin(progress * math.pi)
-            indent_width = int(indent_max_width * curve)
+        for y in range(body_top, body_bottom):
+            # 计算椭圆形宽度（中间宽，两端窄）
+            progress = (y - body_top) / (body_bottom - body_top)
+            # 使用正弦曲线创建椭圆
+            width_factor = math.sin(progress * math.pi)
+            current_width = int(lantern_width * width_factor)
             
-            half_indent = indent_width // 2
-            for x in range(-half_indent, half_indent + 1):
+            # 选择红色渐变（左暗右亮）
+            half_w = current_width // 2
+            for x in range(-half_w, half_w + 1):
                 rx = int(x * cos_a - y * sin_a + cx)
                 ry = int(x * sin_a + y * cos_a + cy)
                 
                 if 0 <= rx < self.visWidth and 0 <= ry < self.visHeight:
-                    # 凹陷中心最深
-                    dist_from_center = abs(x) / max(half_indent, 1)
-                    if dist_from_center < 0.4:
-                        bitmaptools.draw_circle(bitmap, rx, ry, 0, YUANBAO_SHADOW)
-                    elif dist_from_center < 0.7:
-                        bitmaptools.draw_circle(bitmap, rx, ry, 0, YUANBAO_DARK_GOLD)
+                    # 根据X位置选择颜色（立体感）
+                    x_ratio = abs(x) / max(half_w, 1)
+                    if x < -half_w * 0.7:
+                        color = LANTERN_DARK_RED
+                    elif x > half_w * 0.7:
+                        color = LANTERN_BRIGHT_RED
                     else:
-                        bitmaptools.draw_circle(bitmap, rx, ry, 0, YUANBAO_MID_GOLD)
+                        color = LANTERN_RED
+                    
+                    bitmaptools.draw_circle(bitmap, rx, ry, 0, color)
         
-        # 绘制轮廓线
-        # 左右边缘
-        for y in range(top_y, bottom_y, 1):
-            progress = (y - top_y) / height
-            current_width = top_width + (bottom_width - top_width) * progress
-            half_w = int(current_width / 2)
-            
-            # 左边缘
-            rx_l = int(-half_w * cos_a - y * sin_a + cx)
-            ry_l = int(-half_w * sin_a + y * cos_a + cy)
-            if 0 <= rx_l < self.visWidth and 0 <= ry_l < self.visHeight:
-                bitmaptools.draw_circle(bitmap, rx_l, ry_l, 0, OUTLINE_COLOR)
-            
-            # 右边缘
-            rx_r = int(half_w * cos_a - y * sin_a + cx)
-            ry_r = int(half_w * sin_a + y * cos_a + cy)
-            if 0 <= rx_r < self.visWidth and 0 <= ry_r < self.visHeight:
-                bitmaptools.draw_circle(bitmap, rx_r, ry_r, 0, OUTLINE_COLOR)
-        
-        # 顶部边缘
-        for x in range(-top_width // 2, top_width // 2 + 1):
-            rx_t = int(x * cos_a - top_y * sin_a + cx)
-            ry_t = int(x * sin_a + top_y * cos_a + cy)
-            if 0 <= rx_t < self.visWidth and 0 <= ry_t < self.visHeight:
-                bitmaptools.draw_circle(bitmap, rx_t, ry_t, 0, OUTLINE_COLOR)
-        
-        # 底部边缘
-        for x in range(-bottom_width // 2, bottom_width // 2 + 1):
-            rx_b = int(x * cos_a - bottom_y * sin_a + cx)
-            ry_b = int(x * sin_a + bottom_y * cos_a + cy)
-            if 0 <= rx_b < self.visWidth and 0 <= ry_b < self.visHeight:
-                bitmaptools.draw_circle(bitmap, rx_b, ry_b, 0, OUTLINE_COLOR)
-        
-        # 添加装饰性的纹理线条（横纹）
-        texture_lines = [
-            int(height * -0.35),
-            int(height * -0.25),
-            int(height * -0.15),
+        # === 4. 绘制金色装饰条 ===
+        decoration_lines = [
+            -lantern_height // 2 + 4,   # 顶部
+            0,                           # 中间
+            lantern_height // 2 - 4,    # 底部
         ]
         
-        for ty in texture_lines:
-            progress = (ty - top_y) / height
-            current_width = top_width + (bottom_width - top_width) * progress
-            half_w = int(current_width / 2)
+        for dy in decoration_lines:
+            progress = (dy - body_top) / (body_bottom - body_top)
+            width_factor = math.sin(progress * math.pi)
+            deco_width = int(lantern_width * width_factor)
+            half_w = deco_width // 2
             
-            # 绘制短横线装饰
-            for x in range(-half_w + 4, half_w - 3, 3):
-                rx = int(x * cos_a - ty * sin_a + cx)
-                ry = int(x * sin_a + ty * cos_a + cy)
+            # 绘制两条平行线
+            for offset in [-1, 1]:
+                y = dy + offset
+                for x in range(-half_w, half_w + 1):
+                    rx = int(x * cos_a - y * sin_a + cx)
+                    ry = int(x * sin_a + y * cos_a + cy)
+                    if 0 <= rx < self.visWidth and 0 <= ry < self.visHeight:
+                        bitmaptools.draw_circle(bitmap, rx, ry, 0, GOLD_BRIGHT)
+        
+        # === 5. 绘制底部流苏 ===
+        tassel_start = lantern_height // 2
+        tassel_end = tassel_start + tassel_length
+        
+        # 中间主流苏
+        for y in range(tassel_start, tassel_end):
+            progress = (y - tassel_start) / tassel_length
+            # 流苏宽度逐渐变窄
+            tassel_width = int(3 * (1 - progress * 0.7))
+            
+            for x in range(-tassel_width, tassel_width + 1):
+                rx = int(x * cos_a - y * sin_a + cx)
+                ry = int(x * sin_a + y * cos_a + cy)
                 if 0 <= rx < self.visWidth and 0 <= ry < self.visHeight:
-                    bitmaptools.draw_circle(bitmap, rx, ry, 0, YUANBAO_DARK_GOLD)
+                    # 渐变颜色
+                    if progress < 0.5:
+                        color = GOLD_BRIGHT
+                    else:
+                        color = GOLD_MID
+                    bitmaptools.draw_circle(bitmap, rx, ry, 0, color)
+        
+        # 左右侧流苏
+        for side in [-5, 5]:
+            for y in range(tassel_start, tassel_end - 2):
+                progress = (y - tassel_start) / (tassel_length - 2)
+                tassel_width = int(2 * (1 - progress * 0.8))
+                
+                for x in range(side - tassel_width, side + tassel_width + 1):
+                    rx = int(x * cos_a - y * sin_a + cx)
+                    ry = int(x * sin_a + y * cos_a + cy)
+                    if 0 <= rx < self.visWidth and 0 <= ry < self.visHeight:
+                        bitmaptools.draw_circle(bitmap, rx, ry, 0, GOLD_DARK)
     
     def update(self, delta, bitmap, accel):
         """每帧更新函数"""
-        # 1. 填充背景色
-        bitmap.fill(BG_LIGHT_RED)
+        # 1. 填充背景色（深蓝夜空）
+        bitmap.fill(BG_DARK_BLUE)
         
         # 2. 根据加速度计确定目标旋转角度
         self.target_rotation = self.get_gravity_angle(accel)
@@ -216,5 +207,5 @@ class YuanbaoVis:
         while self.current_rotation < -math.pi:
             self.current_rotation += 2 * math.pi
         
-        # 4. 绘制旋转后的元宝
-        self.draw_yuanbao(bitmap, self.current_rotation)
+        # 4. 绘制旋转后的灯笼
+        self.draw_lantern(bitmap, self.current_rotation)
