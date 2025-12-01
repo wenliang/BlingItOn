@@ -31,6 +31,7 @@ class LanternVis:
     target_rotation = 0.0   # 目标旋转角度（弧度）
     fireworks = []  # 烟花列表 [{x, y, age, lifetime, color, particles}]
     next_firework_time = 0  # 下一个烟花生成时间
+    breath_time = 0  # 呼吸效果时间累计
     
     def __init__(self, WIDTH, HEIGHT):
         self.visWidth = WIDTH
@@ -46,6 +47,24 @@ class LanternVis:
         self.current_rotation = 0
         self.target_rotation = 0
         print("LanternVis reset")
+    
+    def adjust_brightness(self, color, factor):
+        """
+        调整RGB565颜色的亮度
+        factor: 0.0-1.0, 1.0为原始亮度
+        """
+        # 提取RGB分量
+        r = (color >> 11) & 0x1F
+        g = (color >> 5) & 0x3F
+        b = color & 0x1F
+        
+        # 调整亮度
+        r = int(r * factor)
+        g = int(g * factor)
+        b = int(b * factor)
+        
+        # 重新组合
+        return (r << 11) | (g << 5) | b
     
     def get_gravity_angle(self, accel):
         """
@@ -142,8 +161,11 @@ class LanternVis:
                 if 0 <= px < self.visWidth and 0 <= py < self.visHeight:
                     bitmaptools.draw_circle(bitmap, px, py, 0, color)
     
-    def draw_lantern(self, bitmap, angle):
-        """绘制任意角度旋转的灯笼"""
+    def draw_lantern(self, bitmap, angle, brightness=1.0):
+        """
+        绘制任意角度旋转的灯笼
+        brightness: 呼吸效果亮度 (0.7-1.0)
+        """
         cx = self.visWidthHalf
         cy = self.visHeightHalf
         
@@ -212,6 +234,8 @@ class LanternVis:
                     else:
                         color = LANTERN_RED
                     
+                    # 应用呼吸效果亮度
+                    color = self.adjust_brightness(color, brightness)
                     bitmaptools.draw_circle(bitmap, rx, ry, 0, color)
         
         # === 4. 绘制金色装饰条 ===
@@ -307,5 +331,12 @@ class LanternVis:
         while self.current_rotation < -math.pi:
             self.current_rotation += 2 * math.pi
         
-        # 5. 绘制旋转后的灯笼（在烟花之上）
-        self.draw_lantern(bitmap, self.current_rotation)
+        # 5. 计算呼吸效果亮度
+        self.breath_time += delta
+        # 使用正弦波创建呼吸效果 (2秒一个周期)
+        breath_cycle = 2.0  # 秒
+        brightness = 0.75 + 0.25 * math.sin(self.breath_time * 2 * math.pi / breath_cycle)
+        # brightness 范围: 0.75 - 1.0
+        
+        # 6. 绘制旋转后的灯笼（带呼吸效果）
+        self.draw_lantern(bitmap, self.current_rotation, brightness)
