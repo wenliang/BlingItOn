@@ -38,6 +38,7 @@ import ShapesVis
 import BlinkenVis
 import GridVis
 import Eightball
+import YuanbaoVis
 
 PI = 3.1415926535
 PIx2 = PI*2.0
@@ -248,7 +249,8 @@ last_print_time = 0
 last_fps = 0
 
 # Pick the visualization(s)
-vis = BlinkenVis.BlinkenVis(WIDTH,HEIGHT) # Blinkenlights
+vis = YuanbaoVis.YuanbaoVis(WIDTH,HEIGHT) # Chinese Yuanbao (Gold Ingot) with gravity rotation
+#vis = BlinkenVis.BlinkenVis(WIDTH,HEIGHT) # Blinkenlights
 #vis = ShapesVis.ShapesVis(WIDTH,HEIGHT) # Groovy Circle snake
 #vis = ConcentricVis.ConcentricVis(WIDTH,HEIGHT) # Concentric circles that move around
 #vis = GridVis.GridVis(WIDTH,HEIGHT) # Depth grid that moves based on acellerometer
@@ -326,11 +328,12 @@ show_time = False
 if show_time:
     # Set the text on the text layer to the current time
     text_area.text = f"{local_rtc.datetime.tm_hour}:{local_rtc.datetime.tm_min:02}"
+    center_text(text_area)
 else:
-    text_area.text = "HACKADAY"
+    # Hide text for YuanbaoVis
+    text_area.text = ""
+#     text_area.text = "HACKADAY"
 #     text_area.text = "SUPERCON"
-    
-center_text(text_area)
 
 last_min = local_rtc.datetime.tm_min # save current minute for update
 last_down = False # Track down button previous state
