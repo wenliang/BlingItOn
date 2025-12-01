@@ -2,7 +2,7 @@ import bitmaptools
 import math
 
 # 颜色定义 (RGB565格式) - 灯笼配色
-BG_DARK_BLUE = 0x1800      # 深蓝背景色 (夜空感)
+BG_DARK_BLUE = 0x0800      # 深蓝背景色 (更暗的夜空)
 LANTERN_RED = 0xF800       # 灯笼红色 (主体)
 LANTERN_BRIGHT_RED = 0xF820  # 高光红
 LANTERN_DARK_RED = 0xC000  # 阴影红
@@ -58,8 +58,8 @@ class YuanbaoVis:
         cy = self.visHeightHalf
         
         # 灯笼参数
-        lantern_width = 28   # 灯笼最大宽度
-        lantern_height = 32  # 灯笼高度
+        lantern_width = 34   # 灯笼最大宽度 (增大)
+        lantern_height = 38  # 灯笼高度 (增大)
         top_cap_height = 3   # 顶部盖子高度
         tassel_length = 8    # 流苏长度
         
@@ -67,19 +67,24 @@ class YuanbaoVis:
         cos_a = math.cos(angle)
         sin_a = math.sin(angle)
         
-        # === 1. 绘制顶部挂环 ===
-        hook_y = -lantern_height // 2 - 5
-        for dy in range(3):
-            y = hook_y + dy
-            for x in range(-2, 3):
-                rx = int(x * cos_a - y * sin_a + cx)
-                ry = int(x * sin_a + y * cos_a + cy)
-                if 0 <= rx < self.visWidth and 0 <= ry < self.visHeight:
-                    bitmaptools.draw_circle(bitmap, rx, ry, 0, GOLD_BRIGHT)
+        # === 1. 绘制底部黄色小圈圈 (上下颇倒) ===
+        ring_y = lantern_height // 2 + 4  # 变为正值，移到底部
+        ring_radius = 3
+        # 绘制圆形轮廓
+        for angle_step in range(0, 360, 30):
+            angle_rad = angle_step * math.pi / 180
+            rx_offset = int(ring_radius * math.cos(angle_rad))
+            ry_offset = int(ring_radius * math.sin(angle_rad))
+            
+            rx = int(rx_offset * cos_a - (ring_y + ry_offset) * sin_a + cx)
+            ry = int(rx_offset * sin_a + (ring_y + ry_offset) * cos_a + cy)
+            
+            if 0 <= rx < self.visWidth and 0 <= ry < self.visHeight:
+                bitmaptools.draw_circle(bitmap, rx, ry, 0, GOLD_BRIGHT)
         
-        # === 2. 绘制顶部盖子 ===
-        cap_start = -lantern_height // 2 - top_cap_height
-        cap_end = -lantern_height // 2
+        # === 2. 绘制底部盖子 (上下颇倒) ===
+        cap_start = lantern_height // 2  # 变为正值
+        cap_end = lantern_height // 2 + top_cap_height
         for y in range(cap_start, cap_end):
             cap_width = 12
             half_w = cap_width // 2
@@ -90,14 +95,15 @@ class YuanbaoVis:
                     bitmaptools.draw_circle(bitmap, rx, ry, 0, GOLD_MID)
         
         # === 3. 绘制灯笼主体（椭圆形）===
-        body_top = -lantern_height // 2
+        body_top = -lantern_height // 2  # 保持不变
         body_bottom = lantern_height // 2
         
         for y in range(body_top, body_bottom):
             # 计算椭圆形宽度（中间宽，两端窄）
             progress = (y - body_top) / (body_bottom - body_top)
-            # 使用正弦曲线创建椭圆
-            width_factor = math.sin(progress * math.pi)
+            # 使用抛物线曲线创建更圆润的椭圆（顶部和底部不尖）
+            # width_factor 在 progress=0.5 时为1，在两端为0
+            width_factor = 1 - 4 * (progress - 0.5) ** 2
             current_width = int(lantern_width * width_factor)
             
             # 选择红色渐变（左暗右亮）
@@ -140,12 +146,12 @@ class YuanbaoVis:
                     if 0 <= rx < self.visWidth and 0 <= ry < self.visHeight:
                         bitmaptools.draw_circle(bitmap, rx, ry, 0, GOLD_BRIGHT)
         
-        # === 5. 绘制底部流苏 ===
-        tassel_start = lantern_height // 2
-        tassel_end = tassel_start + tassel_length
+        # === 5. 绘制顶部流苏 (上下颇倒) ===
+        tassel_start = -lantern_height // 2  # 变为负值，移到顶部
+        tassel_end = tassel_start - tassel_length  # 向上延伸
         
         # 中间主流苏
-        for y in range(tassel_start, tassel_end):
+        for y in range(tassel_end, tassel_start):
             progress = (y - tassel_start) / tassel_length
             # 流苏宽度逐渐变窄
             tassel_width = int(3 * (1 - progress * 0.7))
@@ -163,7 +169,7 @@ class YuanbaoVis:
         
         # 左右侧流苏
         for side in [-5, 5]:
-            for y in range(tassel_start, tassel_end - 2):
+            for y in range(tassel_end + 2, tassel_start):
                 progress = (y - tassel_start) / (tassel_length - 2)
                 tassel_width = int(2 * (1 - progress * 0.8))
                 
