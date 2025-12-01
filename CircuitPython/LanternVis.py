@@ -1,5 +1,6 @@
 import bitmaptools
 import math
+import random
 
 # 颜色定义 (RGB565格式) - 灯笼配色
 BG_DARK_BLUE = 0x0800      # 深蓝背景色 (更暗的夜空)
@@ -11,6 +12,15 @@ GOLD_MID = 0xFE60          # 金色中间
 GOLD_DARK = 0xBC40         # 金色暗
 TASSEL_YELLOW = 0xFFE0     # 流苏黄色
 
+# 烟花颜色
+FIREWORK_COLORS = [
+    0xFFE0,  # 黄色
+    0xF800,  # 红色
+    0xFFE0,  # 亮金
+    0xF81F,  # 粉色/紫色
+    0xFFFF,  # 白色
+]
+
 class LanternVis:
     visWidth = 64
     visHeight = 64
@@ -19,12 +29,16 @@ class LanternVis:
     
     current_rotation = 0.0  # 当前旋转角度（弧度）
     target_rotation = 0.0   # 目标旋转角度（弧度）
+    fireworks = []  # 烟花列表 [{x, y, age, lifetime, color, particles}]
+    next_firework_time = 0  # 下一个烟花生成时间
     
     def __init__(self, WIDTH, HEIGHT):
         self.visWidth = WIDTH
         self.visHeight = HEIGHT
         self.visWidthHalf = WIDTH // 2
         self.visHeightHalf = HEIGHT // 2
+        self.fireworks = []
+        self.next_firework_time = 0
         print(f"LanternVis initialized - Width {WIDTH}, Height {HEIGHT}")
     
     def reset(self):
@@ -51,6 +65,82 @@ class LanternVis:
             angle_rad += 2 * math.pi
         
         return angle_rad
+    
+    def create_firework(self):
+        """创建一个新烟花"""
+        firework = {
+            'x': random.randint(5, self.visWidth - 5),
+            'y': random.randint(5, self.visHeight - 5),
+            'age': 0,
+            'lifetime': random.uniform(0.3, 0.6),  # 0.3-0.6秒生命周期
+            'color': random.choice(FIREWORK_COLORS),
+            'particles': []  # 粒子列表
+        }
+        
+        # 生成粒子（向外发散）
+        num_particles = random.randint(8, 12)
+        for i in range(num_particles):
+            angle = (i / num_particles) * 2 * math.pi
+            speed = random.uniform(15, 25)  # 像素/秒
+            firework['particles'].append({
+                'vx': math.cos(angle) * speed,
+                'vy': math.sin(angle) * speed,
+                'x': 0,  # 相对中心的偏移
+                'y': 0
+            })
+        
+        return firework
+    
+    def update_fireworks(self, delta):
+        """更新烟花状态"""
+        # 更新现有烟花
+        for firework in self.fireworks[:]:
+            firework['age'] += delta
+            
+            # 更新粒子位置
+            for particle in firework['particles']:
+                particle['x'] += particle['vx'] * delta
+                particle['y'] += particle['vy'] * delta
+            
+            # 删除过期烟花
+            if firework['age'] > firework['lifetime']:
+                self.fireworks.remove(firework)
+        
+        # 生成新烟花（保持0-3个同时存在）
+        self.next_firework_time -= delta
+        if self.next_firework_time <= 0:
+            # 随机决定是否生成，根据当前数量调整概率
+            current_count = len(self.fireworks)
+            if current_count < 3:  # 最多3个
+                # 数量越少，生成概率越高
+                chance = 1.0 if current_count == 0 else 0.7
+                if random.random() < chance:
+                    self.fireworks.append(self.create_firework())
+            self.next_firework_time = random.uniform(0.3, 0.8)  # 更短的间隔
+    
+    def draw_fireworks(self, bitmap):
+        """绘制所有烟花"""
+        for firework in self.fireworks:
+            progress = firework['age'] / firework['lifetime']
+            
+            # 渐隐效果（越接近结束越淡）
+            if progress > 0.7:  # 最后30%时间开始淡出
+                fade = (1.0 - progress) / 0.3
+                if fade < 0.3:  # 太淡就不画了
+                    continue
+            
+            cx = firework['x']
+            cy = firework['y']
+            color = firework['color']
+            
+            # 绘制每个粒子
+            for particle in firework['particles']:
+                px = int(cx + particle['x'])
+                py = int(cy + particle['y'])
+                
+                # 边界检查
+                if 0 <= px < self.visWidth and 0 <= py < self.visHeight:
+                    bitmaptools.draw_circle(bitmap, px, py, 0, color)
     
     def draw_lantern(self, bitmap, angle):
         """绘制任意角度旋转的灯笼"""
@@ -184,10 +274,14 @@ class LanternVis:
         # 1. 填充背景色（深蓝夜空）
         bitmap.fill(BG_DARK_BLUE)
         
-        # 2. 根据加速度计确定目标旋转角度
+        # 2. 更新和绘制烟花（在灯笼之前）
+        self.update_fireworks(delta)
+        self.draw_fireworks(bitmap)
+        
+        # 3. 根据加速度计确定目标旋转角度
         self.target_rotation = self.get_gravity_angle(accel)
         
-        # 3. 平滑过渡到目标角度
+        # 4. 平滑过渡到目标角度
         rotation_speed = 6.0  # 每秒旋转速度（弧度）
         angle_diff = self.target_rotation - self.current_rotation
         
@@ -213,5 +307,5 @@ class LanternVis:
         while self.current_rotation < -math.pi:
             self.current_rotation += 2 * math.pi
         
-        # 4. 绘制旋转后的灯笼
+        # 5. 绘制旋转后的灯笼（在烟花之上）
         self.draw_lantern(bitmap, self.current_rotation)
