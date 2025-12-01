@@ -11,7 +11,7 @@ GOLD_MID = 0xFE60          # 金色中间
 GOLD_DARK = 0xBC40         # 金色暗
 TASSEL_YELLOW = 0xFFE0     # 流苏黄色
 
-class YuanbaoVis:
+class LanternVis:
     visWidth = 64
     visHeight = 64
     visWidthHalf = 32
@@ -25,13 +25,13 @@ class YuanbaoVis:
         self.visHeight = HEIGHT
         self.visWidthHalf = WIDTH // 2
         self.visHeightHalf = HEIGHT // 2
-        print(f"YuanbaoVis initialized - Width {WIDTH}, Height {HEIGHT}")
+        print(f"LanternVis initialized - Width {WIDTH}, Height {HEIGHT}")
     
     def reset(self):
         """重置可视化状态"""
         self.current_rotation = 0
         self.target_rotation = 0
-        print("YuanbaoVis reset")
+        print("LanternVis reset")
     
     def get_gravity_angle(self, accel):
         """
@@ -154,7 +154,7 @@ class YuanbaoVis:
         for y in range(tassel_end, tassel_start):
             progress = (y - tassel_start) / tassel_length
             # 流苏宽度逐渐变窄
-            tassel_width = int(3 * (1 - progress * 0.7))
+            tassel_width = int(2 * (1 - progress * 0.7))
             
             for x in range(-tassel_width, tassel_width + 1):
                 rx = int(x * cos_a - y * sin_a + cx)
@@ -167,11 +167,11 @@ class YuanbaoVis:
                         color = GOLD_MID
                     bitmaptools.draw_circle(bitmap, rx, ry, 0, color)
         
-        # 左右侧流苏
-        for side in [-5, 5]:
+        # 左右侧流苏（分散开）
+        for side in [-10, -6, 6, 10]:  # 增加间距和数量
             for y in range(tassel_end + 2, tassel_start):
                 progress = (y - tassel_start) / (tassel_length - 2)
-                tassel_width = int(2 * (1 - progress * 0.8))
+                tassel_width = int(1 * (1 - progress * 0.6))  # 稍微细一点
                 
                 for x in range(side - tassel_width, side + tassel_width + 1):
                     rx = int(x * cos_a - y * sin_a + cx)

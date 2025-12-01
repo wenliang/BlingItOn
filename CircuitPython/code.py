@@ -38,7 +38,7 @@ import ShapesVis
 import BlinkenVis
 import GridVis
 import Eightball
-import YuanbaoVis
+import LanternVis
 
 PI = 3.1415926535
 PIx2 = PI*2.0
@@ -249,7 +249,7 @@ last_print_time = 0
 last_fps = 0
 
 # Pick the visualization(s)
-vis = YuanbaoVis.YuanbaoVis(WIDTH,HEIGHT) # Chinese Yuanbao (Gold Ingot) with gravity rotation
+vis = LanternVis.LanternVis(WIDTH,HEIGHT) # Chinese Lantern with gravity rotation
 #vis = BlinkenVis.BlinkenVis(WIDTH,HEIGHT) # Blinkenlights
 #vis = ShapesVis.ShapesVis(WIDTH,HEIGHT) # Groovy Circle snake
 #vis = ConcentricVis.ConcentricVis(WIDTH,HEIGHT) # Concentric circles that move around
@@ -330,7 +330,7 @@ if show_time:
     text_area.text = f"{local_rtc.datetime.tm_hour}:{local_rtc.datetime.tm_min:02}"
     center_text(text_area)
 else:
-    # Hide text for YuanbaoVis
+    # Hide text for LanternVis
     text_area.text = ""
 #     text_area.text = "HACKADAY"
 #     text_area.text = "SUPERCON"

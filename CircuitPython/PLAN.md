@@ -1,152 +1,330 @@
-# Yuanbao 元宝显示方案开发计划
+# 中国灯笼显示方案开发记录 🏮
 
 ## 项目概述
-创建一个新的显示方案，在64x64 LED矩阵上显示中国元宝图案，背景为微红色，元宝为黄色，并根据重力方向自动旋转元宝保持正向。
+在64x64 RGB LED矩阵上显示中国红灯笼，带有重力感应旋转功能。
+- **最初设计**：元宝（金色）
+- **最终实现**：灯笼（红色+金色装饰）
+- **核心功能**：任意角度平滑旋转，根据重力方向自动调整
+- **视觉效果**：深蓝夜空背景，营造节日氛围
 
-## 技术要点
+## 项目状态：✅ 已完成
 
-### 硬件能力
-- **显示器**: 64x64 RGB LED矩阵，使用RGB565颜色格式（16位色）
-- **加速度计**: LIS3DH，可检测X/Y/Z三轴重力加速度（±8G范围）
-- **刷新率**: 目标30-60 FPS
-- **颜色深度**: 5位色深（RGB565）
+**最终文件**：`LanternVis.py` (原名 `YuanbaoVis.py`)
 
-### 现有可视化方案架构
-每个可视化类需要实现：
+---
+
+## 开发历程
+
+### 第1阶段：元宝基础实现 ✅
+**目标**：创建元宝图案并实现90度步进旋转
+
+**完成内容：**
+- 创建 `YuanbaoVis.py` 基础类结构
+- 实现梯形元宝设计（上窄下宽）
+- 添加简化的福字图案
+- 实现 0°/90°/180°/270° 四个方向的独立绘制函数
+- 重力感应检测，量化到90度步进
+
+**颜色方案：**
+- 背景：微红 `0x3000`
+- 主体：金黄 `0xFE60`
+- 高光：亮金 `0xFFE0`
+- 轮廓：深棕 `0x4200`
+
+**问题：**
+1. 元宝形状不够精细（看起来像梯形）
+2. 90度步进不够平滑，缺乏惊艳效果
+3. 重力方向偏移90度
+
+---
+
+### 第2阶段：任意角度旋转 ✅
+**目标**：实现平滑的任意角度旋转
+
+**技术方案：旋转矩阵**
 ```python
-class XxxVis:
-    def __init__(self, WIDTH, HEIGHT):
-        # 初始化，保存屏幕尺寸
-        
-    def reset(self):
-        # 重置/初始化可视化状态
-        
-    def update(self, delta, bitmap, accel):
-        # 每帧更新
-        # delta: 时间增量（秒）
-        # bitmap: 64x64位图对象
-        # accel: [x, y, z] 加速度数据
+# 对每个像素坐标进行旋转变换
+rx = x * cos(α) - y * sin(α) + cx
+ry = x * sin(α) + y * cos(α) + cy
 ```
 
-## 实现计划
+**完成内容：**
+- 重写 `draw_yuanbao()` 为单一函数，接受任意角度参数
+- 实现平滑过渡动画（每秒6弧度旋转速度）
+- 修正重力方向偏移（加上π/2）
+- 删除旧的90度步进代码（从500+行减少到230行）
 
-### 阶段1: 创建基础YuanbaoVis类 ✓
-- [ ] 创建 `YuanbaoVis.py` 文件
-- [ ] 实现基础类结构（__init__, reset, update）
-- [ ] 定义颜色常量：
-  - 背景色：微红（RGB565: 0x8800 或类似）
-  - 元宝色：金黄（RGB565: 0xFFC0 或类似）
-  - 边缘/阴影色：深棕/黑色
+**技术挑战：**
+- **角度边界处理**：角度跨越 -π 到 π 边界时需要选择最短旋转路径
+- **性能优化**：每个像素都需要旋转计算，预计算 `cos(α)` 和 `sin(α)` 提高性能
 
-### 阶段2: 绘制元宝图案 ✓
-有两种实现方式：
+**代码优化：**
+```python
+# 平滑过渡逻辑
+angle_diff = target_rotation - current_rotation
 
-**方案A：编程绘制**（推荐）
-- [ ] 使用 `bitmaptools` 绘制元宝形状：
-  - 主体：梯形或类似形状
-  - 中间："元宝"或"招财进宝"文字（可选）
-  - 高光和阴影效果
-- [ ] 优点：灵活，可动态调整大小和颜色
-- [ ] 缺点：需要手工设计坐标
+# 处理角度跨越边界（选择最短路径）
+while angle_diff > math.pi:
+    angle_diff -= 2 * math.pi
+while angle_diff < -math.pi:
+    angle_diff += 2 * math.pi
 
-**方案B：预制图像**
-- [ ] 创建64x64 BMP元宝图像（使用图像编辑器）
-- [ ] 使用 `adafruit_imageload` 加载
-- [ ] 优点：可以很精细
-- [ ] 缺点：旋转复杂，需要预渲染多个角度
+# 渐进式旋转
+max_rotation = rotation_speed * delta
+if abs(angle_diff) < max_rotation:
+    current_rotation = target_rotation
+else:
+    current_rotation += max_rotation if angle_diff > 0 else -max_rotation
+```
 
-### 阶段3: 实现重力感应旋转 ✓
-- [ ] 从加速度计数据计算重力方向：
-  ```python
-  # 计算倾斜角度
-  angle = math.atan2(accel[1], accel[0])
-  ```
-- [ ] 确定元宝应该旋转的角度（0°, 90°, 180°, 270°）
-- [ ] 实现图案旋转逻辑：
-  - **简单方案**：预定义4个方向的绘制函数
-  - **复杂方案**：动态旋转坐标或位图
+---
 
-### 阶段4: 优化和调试 ✓
-- [ ] 调整颜色使其视觉效果最佳
-- [ ] 添加平滑的旋转过渡（避免抖动）
-- [ ] 性能优化确保30+ FPS
-- [ ] 测试各个方向的显示效果
+### 第3阶段：改为灯笼设计 ✅
+**原因**：元宝形状像梯形，不够惊艳
 
-### 阶段5: 集成到主程序 ✓
-- [ ] 在 `code.py` 中导入 YuanbaoVis
-  ```python
-  import YuanbaoVis
-  ```
-- [ ] 在可视化选择部分添加：
-  ```python
-  #vis = BlinkenVis.BlinkenVis(WIDTH,HEIGHT)
-  vis = YuanbaoVis.YuanbaoVis(WIDTH,HEIGHT)
-  ```
-- [ ] 测试按钮重置功能
-- [ ] 测试摇晃检测兼容性
+**新设计：中国红灯笼**
+
+**结构组成：**
+1. **顶部黄色小圆环** - 挂钩装饰
+2. **顶部金色盖子** - 3像素高
+3. **椭圆形红色主体** - 使用抛物线曲线
+4. **三条横向金色装饰条** - 顶部、中间、底部
+5. **底部金色流苏** - 5根（1根主流苏 + 4根侧流苏）
+
+**颜色方案：**
+```python
+BG_DARK_BLUE = 0x0800        # 深蓝背景色（夜空效果）
+LANTERN_RED = 0xF800         # 灯笼红色（主体）
+LANTERN_BRIGHT_RED = 0xF820  # 高光红
+LANTERN_DARK_RED = 0xC000    # 阴影红
+GOLD_BRIGHT = 0xFFE0         # 金色装饰（亮）
+GOLD_MID = 0xFE60            # 金色中间
+GOLD_DARK = 0xBC40           # 金色暗
+```
+
+**关键技术：椭圆形状算法**
+
+最初使用正弦曲线：
+```python
+width_factor = math.sin(progress * math.pi)
+```
+- ❌ 问题：顶部和底部太尖
+
+改为抛物线曲线：
+```python
+width_factor = 1 - 4 * (progress - 0.5) ** 2
+```
+- ✅ 效果：顶部和底部更圆润，更像真实灯笼
+
+**立体感实现：**
+- 左侧阴影（`x < -half_w * 0.7`）使用深红色
+- 右侧高光（`x > half_w * 0.7`）使用亮红色
+- 中间使用标准红色
+
+---
+
+### 第4阶段：细节优化 ✅
+
+**完成的优化：**
+
+1. **隐藏文字显示**
+   - `text_area.text = ""` - 不再显示 "HACKADAY"
+
+2. **增大灯笼尺寸**
+   - 宽度：28 → 34 像素
+   - 高度：32 → 38 像素
+
+3. **上下颠倒**
+   - 流苏移到顶部（向上延伸）
+   - 圆环和盖子移到底部
+   - 实现倒挂灯笼效果
+
+4. **流苏分散**
+   - 数量：2根 → 4根侧流苏
+   - 位置：`[-5, 5]` → `[-10, -6, 6, 10]`
+   - 间距加大，呈扇形分布
+
+5. **调细流苏**
+   - 主流苏宽度：3 → 2 像素
+   - 侧流苏宽度：2 → 1 像素
+
+6. **降低背景亮度**
+   - `0x1800` → `0x0800`
+   - 更深的夜空效果
+
+---
+
+### 第5阶段：重命名 ✅
+**原因**：从元宝变为灯笼，名称需要更新
+
+**完成内容：**
+- 文件重命名：`YuanbaoVis.py` → `LanternVis.py`
+- 类名更新：`class YuanbaoVis` → `class LanternVis`
+- 更新 `code.py` 中的所有引用
+- 更新打印信息和注释
+
+---
 
 ## 技术细节
 
-### 颜色定义（RGB565格式）
-```python
-# 微红背景色选项
-BG_LIGHT_RED_1 = 0x8800  # 暗红
-BG_LIGHT_RED_2 = 0xA000  # 稍亮红
-BG_LIGHT_RED_3 = 0x6000  # 更暗红
+### 旋转矩阵原理
+```
+原坐标: (x, y)
+旋转中心: (cx, cy)
+旋转角度: α (弧度)
 
-# 元宝金黄色选项
-YUANBAO_GOLD_1 = 0xFFC0  # 亮金黄
-YUANBAO_GOLD_2 = 0xFE60  # 橙黄
-YUANBAO_GOLD_3 = 0xFFE0  # 浅黄
-
-# 阴影/轮廓
-SHADOW_BROWN = 0x4200   # 深棕
-OUTLINE_BLACK = 0x0000  # 黑色
+步骤：
+1. 平移到原点: dx = x - cx, dy = y - cy
+2. 应用旋转矩阵:
+   new_dx = dx * cos(α) - dy * sin(α)
+   new_dy = dx * sin(α) + dy * cos(α)
+3. 平移回中心:
+   rx = new_dx + cx
+   ry = new_dy + cy
 ```
 
-### 重力方向检测逻辑
+### 重力方向计算
 ```python
-def get_gravity_angle(accel):
-    """计算主重力方向，返回0/90/180/270度"""
-    # accel 格式: [x, y, z]
-    # 找出XY平面最大分量
+def get_gravity_angle(self, accel):
+    # 计算XY平面的角度
     angle_rad = math.atan2(accel[1], accel[0])
-    angle_deg = angle_rad * 180 / math.pi
     
-    # 量化到4个方向
-    # 添加滞后避免抖动
-    if -45 < angle_deg <= 45:
-        return 0
-    elif 45 < angle_deg <= 135:
-        return 90
-    elif angle_deg > 135 or angle_deg <= -135:
-        return 180
-    else:
-        return 270
+    # 修正方向（逆时针旋转90度）
+    angle_rad += math.pi / 2
+    
+    # 标准化到 -π 到 π 范围
+    while angle_rad > math.pi:
+        angle_rad -= 2 * math.pi
+    while angle_rad < -math.pi:
+        angle_rad += 2 * math.pi
+    
+    return angle_rad
 ```
 
-### 元宝图案设计思路
+### 性能优化技巧
+1. **预计算三角函数**
+   ```python
+   cos_a = math.cos(angle)
+   sin_a = math.sin(angle)
+   # 然后在循环中重复使用
+   ```
+
+2. **边界检查**
+   ```python
+   if 0 <= rx < self.visWidth and 0 <= ry < self.visHeight:
+       bitmaptools.draw_circle(bitmap, rx, ry, 0, color)
+   ```
+
+3. **减少绘制频率**
+   - 轮廓线每2像素绘制一次而非每像素
+   - 流苏跳过部分像素
+
+---
+
+## 遇到的挑战
+
+### 1. 形状设计挑战
+**问题**：最初的正弦曲线导致灯笼顶部和底部太尖
+
+**解决方案**：改用抛物线函数
+```python
+# 正弦曲线（0-1之间）
+width = max_width * sin(progress * π)
+# 问题：在progress=0和progress=1时斜率很陡
+
+# 抛物线曲线
+width = max_width * (1 - 4 * (progress - 0.5)²)
+# 优点：在两端斜率平缓，更圆润
 ```
-   ____顶部曲线____
-  /                \
- |    "招财进宝"    |  中部文字区
-  \    ______    /   底部凹陷
-   \__/      \__/    
+
+### 2. 旋转方向偏移
+**问题**：重力检测的方向与预期差90度
+
+**解决方案**：在角度计算中加上π/2修正
+```python
+angle_rad = math.atan2(accel[1], accel[0])
+angle_rad += math.pi / 2  # 修正偏移
 ```
 
-可以用：
-- `bitmaptools.fill_region()` - 填充矩形区域
-- `bitmaptools.draw_line()` - 画轮廓线
-- `bitmaptools.draw_circle()` - 圆角效果
-- 位图字体 - 显示"福"或"元宝"文字
+### 3. 角度跨越边界
+**问题**：当角度从179°变到-179°时，会反向旋转359°
 
-## 下一步行动
-1. 先实现方案A（编程绘制）的基础版本
-2. 测试重力感应是否工作正常
-3. 根据实际效果调整设计和颜色
-4. 如果编程绘制效果不理想，再考虑方案B
+**解决方案**：计算角度差时标准化到±180°范围
+```python
+angle_diff = target - current
+while angle_diff > π:
+    angle_diff -= 2π
+while angle_diff < -π:
+    angle_diff += 2π
+```
 
-## 参考
-- 现有可视化方案代码结构
-- GridVis.py 中的加速度计使用示例
-- hsv565.py 的颜色转换功能（如需彩虹效果）
+### 4. 流苏聚拢问题
+**问题**：侧流苏间距太小，看起来聚在一起
+
+**解决方案**：
+- 增加流苏数量（2 → 4根）
+- 加大间距（±5 → ±6, ±10）
+- 减小流苏宽度（更纤细）
+
+---
+
+## 最终代码统计
+
+**文件大小**：212行 Python代码
+**主要函数**：
+- `get_gravity_angle()` - 重力方向计算
+- `draw_lantern()` - 灯笼绘制（支持任意角度）
+- `update()` - 每帧更新逻辑
+
+**代码优化历程**：
+- 第1版（90度步进）：500+ 行
+- 第2版（任意角度）：230 行
+- 最终版（灯笼）：212 行
+
+---
+
+## 使用方法
+
+在 `code.py` 中启用：
+```python
+import LanternVis
+
+# 创建实例
+vis = LanternVis.LanternVis(WIDTH, HEIGHT)
+vis.reset()
+
+# 主循环中调用
+vis.update(delta, bitmap, accel)
+```
+
+---
+
+## 效果总结
+
+✅ **成功实现**：
+- 平滑的任意角度旋转
+- 逼真的灯笼外观（椭圆形 + 流苏）
+- 重力感应自动调整方向
+- 流畅的动画（30+ FPS）
+- 春节氛围浓厚（红色+金色配色）
+
+🎨 **视觉特点**：
+- 深蓝夜空背景突出灯笼
+- 立体感强（左暗右亮）
+- 流苏动态分散
+- 整体精致美观
+
+🚀 **技术亮点**：
+- 旋转矩阵实现任意角度绘制
+- 抛物线曲线创建自然椭圆形
+- 平滑插值避免旋转抖动
+- 高效的像素级绘制
+
+---
+
+## 参考资料
+
+- CircuitPython `bitmaptools` 文档
+- RGB565 颜色格式
+- 旋转矩阵数学原理
+- LIS3DH 加速度计数据格式
